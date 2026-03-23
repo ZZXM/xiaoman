@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum GoodsStatus {
+  ON
+  OFF
+}
+
+enum OrderStatus {
+  PENDING_PAY
+  PAID
+  CANCELLED
+  COMPLETED
+}
+
+enum AfterSaleType {
+  REFUND
+  RETURN
+  EXCHANGE
+}
+
+enum AfterSaleStatus {
+  SUBMITTED
+  PROCESSING
+  DONE
+}
+
+model Category {
+  id        String  @id
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  goods Goods[]
+
+  @@index([name])
+}
+
+model Goods {
+  id          String     @id
+  title       String
+  cover       String
+  imagesJson  String
+  detail      String
+  price       Int
+  originPrice Int
+  sales       Int        @default(0)
+  tagsJson    String
+  status      GoodsStatus @default(ON)
+  categoryId  String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  category Category @relation(fields: [categoryId], references: [id])
+  skus     Sku[]
+
+  @@index([categoryId])
+  @@index([title])
+  @@index([status])
+}
+
+model Sku {
+  id      String @id
+  goodsId String
+  color   String
+  size    String
+  price   Int
+  stock   Int @default(0)
+
+  goods Goods @relation(fields: [goodsId], references: [id])
+  cartItems CartItem[]
+  orderItems OrderItem[]
+
+  @@index([goodsId])
+}
+
+model CartItem {
+  id        String @id @default(cuid())
+  userId    String
+  skuId     String
+  count     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sku Sku @relation(fields: [skuId], references: [id])
+
+  @@unique([userId, skuId])
+  @@index([userId])
+}
+
+model Address {
+  id        String @id @default(cuid())
+  userId    String
+  name      String
+  phone     String
+  province  String
+  city      String
+  area      String
+  detail    String
+  isDefault Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders Order[]
+
+  @@index([userId])
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  orderNo       String      @unique
+  userId        String
+  status        OrderStatus @default(PENDING_PAY)
+  goodsAmount   Int
+  freightAmount Int
+  payAmount     Int
+  addressId     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  address Address @relation(fields: [addressId], references: [id])
+  items   OrderItem[]
+  afterSales AfterSale[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id      String @id @default(cuid())
+  orderId String
+  skuId   String
+  goodsId String
+  title   String
+  cover   String
+  skuText String
+  price   Int
+  count   Int
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sku   Sku   @relation(fields: [skuId], references: [id])
+
+  @@index([orderId])
+}
+
+model AfterSale {
+  id        String         @id @default(cuid())
+  userId    String
+  orderId   String
+  type      AfterSaleType
+  reason    String
+  desc      String
+  status    AfterSaleStatus @default(SUBMITTED)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([userId])
+}
